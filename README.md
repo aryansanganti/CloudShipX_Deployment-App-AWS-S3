@@ -15,14 +15,14 @@ graph TD
     
     subgraph "Backend Services"
         UploadService -->|1. Clone Repo| LocalStorage[Local Storage]
-        UploadService -->|2. Upload Source| S3Source[AWS S3 (Source Bucket)]
-        UploadService -->|3. Push Job ID| RedisQueue[Redis Queue (build-queue)]
+        UploadService -->|2. Upload Source| S3Source["AWS S3 (Source Bucket)"]
+        UploadService -->|3. Push Job ID| RedisQueue["Redis Queue (build-queue)"]
         
         DeploymentService[Deployment Service] -->|4. Poll Job| RedisQueue
         DeploymentService -->|5. Download Source| S3Source
         DeploymentService -->|6. Build Project| BuildEnv[Build Environment]
         BuildEnv -->|npm install && run build| BuildArtifacts[Build Artifacts]
-        DeploymentService -->|7. Upload Dist| S3Dist[AWS S3 (Dist Bucket)]
+        DeploymentService -->|7. Upload Dist| S3Dist["AWS S3 (Dist Bucket)"]
     end
 
     DeploymentService -->|Update Status| RedisStatus[Redis Status Store]
