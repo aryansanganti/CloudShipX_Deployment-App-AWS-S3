@@ -1,16 +1,15 @@
-import fs from "fs";
-import path from "path";
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
 
-export const getAllFiles = (folderPath: string) => {
-    let response: string[] = [];
-
-    const allFilesAndFolders = fs.readdirSync(folderPath);allFilesAndFolders.forEach(file => {
-        const fullFilePath = path.join(folderPath, file);
-        if (fs.statSync(fullFilePath).isDirectory()) {
-            response = response.concat(getAllFiles(fullFilePath))
-        } else {
-            response.push(fullFilePath);
-        }
-    });
-    return response;
+export function getAllFiles(directory: string): string[] {
+  const files: string[] = [];
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const filename = path.join(directory, entry.name);
+    if (entry.isDirectory() && entry.name !== '.git') {
+      files.push(...getAllFiles(filename));
+    } else if (entry.isFile()) {
+      files.push(filename);
+    }
+  }
+  return files;
 }

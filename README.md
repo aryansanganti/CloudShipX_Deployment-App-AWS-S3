@@ -1,12 +1,10 @@
-# CloudShipX Deployment App 🚀
+# CloudShipX
 
-Check out the **CloudShipX Deployment App**, a robust and scalable platform designed to automate web application deployments. Inspired by Vercel, this system handles the complexity of cloning, building, and deploying valid React/Node repositories directly to the cloud.
+A deployment prototype with a GitHub intake service, a Redis build queue, and an S3-backed worker.
 
----
+The hosted frontend is a preview. End-to-end deployment requires Redis and your own S3 bucket.
 
-## 🏗️ Architecture
-
-The system is built with a microservices-inspired architecture, separating the concerns of **Upload**, **Build/Deployment**, and **User Interface**. This ensures scalability and reliability.
+## Architecture
 
 ```mermaid
 graph TD
@@ -30,109 +28,35 @@ graph TD
     GenericFrontend -->|Poll Status| RedisStatus
 ```
 
-### System Components
+## Run the regression tests
 
-1.  **Upload Service (The Gateway)** 
-    -   acts as the entry point for all deployment requests.
-    -   **Responsibility**: Validates the repository URL, clones the code locally, uploads the raw source files to an S3 bucket, and queues a build job in Redis.
-    -   **Tech**: Node.js, Express, Simple-Git, AWS SDK.
+Use Node.js 22.18 or later. These tests use a local process and simulated storage. They need neither Redis nor AWS credentials.
 
-2.  **Deployment Service (The Worker)**
-    -   A dedicated background worker that processes build jobs.
-    -   **Responsibility**: Listens to the Redis `build-queue`, downloads the source code, executes the build process (`npm install && npm run build`), and uploads the final production-ready assets (`dist/`) to the S3 bucket.
-    -   **Tech**: Node.js, Redis, Child Process.
+```sh
+git clone https://github.com/aryansanganti/CloudShipX_Deployment-App-AWS-S3.git
+cd CloudShipX_Deployment-App-AWS-S3/Deployement-Ser
+npm test
+```
 
-3.  **Frontend (The Interface)**
-    -   A clean and responsive UI for users to interact with the system.
-    -   **Responsibility**: Allows users to input their GitHub repository URLs and track the real-time status of their deployment.
-    -   **Tech**: React 19, Vite, TypeScript.
+A successful build stays in `building` until its artifacts have uploaded. A non-zero build exit or storage error transitions to `failed`. In the failing-build test, the artifact upload is never called.
 
-4.  **Redis (The Glue)**
-    -   Acts as both a **Message Queue** for decoupling the upload and build processes and a **Key-Value Store** for tracking real-time deployment status.
+## Try the local pipeline
 
----
+Run Redis and create an S3 bucket you control. Use a local AWS profile or environment credentials. Set `AWS_S3_BUCKET` and, if needed, `AWS_ENDPOINT`, `AWS_REGION`, and `REDIS_URL` in both service terminals.
 
-## 🛠️ Tech Stack
+```sh
+# Terminal 1, at the project root
+npm ci
+npm start
 
--   **Frontend**: React 19, TypeScript, Vite, TailwindCSS (assumed/recommended)
--   **Backend**: Node.js, Express.js
--   **Database/Caching**: Redis
--   **Cloud Storage**: AWS S3
--   **Tools**: Simple-Git, Docker (future), AWS SDK
+# Terminal 2, at the project root
+cd Deployement-Ser
+npm ci
+npm start
+```
 
----
+1. POST a JSON object with a `repoUrl` for a trusted GitHub project to `http://127.0.0.1:3000/deploy`.
+2. Fetch `http://127.0.0.1:3000/status?id=YOUR_ID`. Valid states include `uploaded`, `building`, `deployed`, and `failed`.
+3. For a successful build, find the files under `dist/YOUR_ID/` in the bucket. A failed build reports `failed` and its process error appears in the worker log.
 
-## 🚀 Getting Started
-
-Follow these instructions to set up the project locally.
-
-### Prerequisites
-
--   **Node.js** (v18+)
--   **Redis** (Running locally on port 6379)
--   **AWS Credentials** (Access Key & Secret Key with S3 permissions)
-
-### Installation
-
-1.  **Clone the Repository**
-    ```bash
-    git clone https://github.com/aryansanganti/CloudShipX_Deployment-App.git
-    cd CloudShipX_Deployment-App
-    ```
-
-2.  **Install Dependencies**
-    *   **Root (Backend)**:
-        ```bash
-        npm install
-        ```
-    *   **Deployment Service**:
-        ```bash
-        cd Deployement-Ser
-        npm install
-        ```
-    *   **Frontend**:
-        ```bash
-        cd frontend
-        npm install
-        ```
-
-### Configuration
-
-Ensure your AWS credentials are securely configured. You may need to set environment variables or use the `aws-cli` configuration typically found in `~/.aws/credentials`.
-
-### Running the Services
-
-You need to run all three components simultaneously (or use a tool like `concurrently`).
-
-1.  **Start Redis Server**
-    ```bash
-    redis-server
-    ```
-
-2.  **Start Upload Service (Root)**
-    ```bash
-    # From root directory
-    npm start # or npx ts-node src/index.ts
-    ```
-
-3.  **Start Deployment Service**
-    ```bash
-    # From Deployement-Ser directory
-    npx ts-node src/index.ts
-    ```
-
-4.  **Start Frontend**
-    ```bash
-    # From frontend directory
-    npm run dev
-    ```
-
-Visit `http://localhost:5173` to start deploying!
-
----
-
-## 🔮 Future Improvements
-
--   **Request Handler**: Implement a service to proxy requests to S3, enabling custom subdomains (e.g., `project-id.cloudshipx.com`).
--   **Dockerization**: Containerize the build environment for better security and consistency.
--   **Webhooks**: Integrate GitHub Webhooks for automatic deployments on push.
+The upload service binds to localhost. The worker executes project build commands, so use repositories you control in an isolated environment.

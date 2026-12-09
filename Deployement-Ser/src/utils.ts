@@ -1,21 +1,22 @@
-import { exec, spawn } from "child_process";
-import path from "path";
+import { spawn } from 'node:child_process';
 
-export function buildProject(id: string) {
-    return new Promise((resolve) => {
-        const child = exec(`cd ${path.join(__dirname, `output/${id}`)} && npm install && npm run build`)
+export function runCommand(command: string, args: string[], cwd: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { cwd, stdio: 'inherit', shell: process.platform === 'win32' && command === 'npm.cmd' });
+    child.once('error', reject);
+    child.once('close', (code, signal) => {
+      if (code === 0) {
+        resolve();
+        return;
+      }
 
-        child.stdout?.on('data', function(data) {
-            console.log('stdout: ' + data);
-        });
-        child.stderr?.on('data', function(data) {
-            console.log('stderr: ' + data);
-        });
+      reject(new Error(`${command} ${args.join(' ')} failed (${signal ?? `exit ${code}`})`));
+    });
+  });
+}
 
-        child.on('close', function(code) {
-           resolve("")
-        });
-
-    })
-
+export async function buildProject(projectDirectory: string): Promise<void> {
+  const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  await runCommand(npm, ['install'], projectDirectory);
+  await runCommand(npm, ['run', 'build'], projectDirectory);
 }

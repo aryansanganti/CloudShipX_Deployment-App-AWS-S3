@@ -1,0 +1,27 @@
+name: Deployment regression
+
+on:
+  push:
+    paths:
+      - 'Deployement-Ser/**'
+      - '.github/workflows/deployment-regression.yml'
+  pull_request:
+    paths:
+      - 'Deployement-Ser/**'
+      - '.github/workflows/deployment-regression.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Deployement-Ser
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
